@@ -67,7 +67,7 @@ FT8Demodulator::FT8Demodulator(double ifrate, DataBuffer<IQSample> *source_buffe
 	Demodulator::set_filter_offset(0);
 	Demodulator::set_filter_type(0);
 	Demodulator::set_filter_order(6);
-	Demodulator::setLowPassAudioFilter(ft8_rate, filter_bandwidth);
+	setLowPassAudioFilter(ft8_rate, filter_bandwidth, LIQUID_AMPMODEM_USB);
 	Demodulator::set_filter_offset(0);
 	m_demod = ampmodem_create(mod_index, am_mode, suppressed_carrier);
 	auto now = std::chrono::high_resolution_clock::now();

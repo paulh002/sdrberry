@@ -74,7 +74,7 @@ class Demodulator
 	double get_if_CorrelationNorm() { return ifEnergy.getEnergyCorrelationNorm(); }
 	int get_correction() { return correction; }
 	void set_af_signal_strength();
-	void setLowPassAudioFilter(float samplerate, int band_width);
+	void setLowPassAudioFilter(float samplerate, int band_width, liquid_ampmodem_type am_mode = LIQUID_AMPMODEM_DSB);
 	void set_span(long span);
 	void perform_fft(const IQSampleVector &iqsamples);
 	void calc_af_signalstrength(std::span<Sample> samples_in);
@@ -109,17 +109,21 @@ class Demodulator
 	void SquelchIQProcess(IQSampleVector &filter);
 	bool Squelch();
 	void SquelchPrint();
+	int get_tuneShift() {return tuneShift;}
+	void SsbShiftBack(IQSampleVector &filter1);
 
   private:
 	EnergyCalculator ifEnergy, IQsignalEnergy, afEnergy;
 	mode_enum rxTxMode;
-	nco_crcf tuneNCO{nullptr};
+	nco_crcf tuneNCO{nullptr}, shiftNCO{nullptr};
 	msresamp_crcf resampleHandle{nullptr};
+	liquid_ampmodem_type	am_mode;
 	long tuneOffsetFrequency;
 	float resampleRate;
 	int audioBufferSize;
 	int highfftquadrant;
 	int lowpasssamplerate;
+	int tuneShift = 0;
 
 	iirfilt_crcf lowPassAudioFilterHandle{nullptr};
 	firfilt_crcf dcBlockHandle{nullptr};

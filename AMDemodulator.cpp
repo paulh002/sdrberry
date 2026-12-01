@@ -24,7 +24,6 @@ AMDemodulator::AMDemodulator(int mode, double ifrate, DataBuffer<IQSample> *sour
 {
 	float					modulationIndex  = 0.03125f; 
 	int						suppressed_carrier;
-	liquid_ampmodem_type	am_mode;
 	float bandwidth{2500}; // SSB
 	float sample_ratio{0.0};
 	std::vector<std::string> resamplerate_setting;
@@ -96,7 +95,8 @@ AMDemodulator::AMDemodulator(int mode, double ifrate, DataBuffer<IQSample> *sour
 	}
 	const auto startTime = std::chrono::high_resolution_clock::now();
 	gbar.set_filter_dropdown(bandwidth);
-	Demodulator::setLowPassAudioFilter(audioSampleRate, bandwidth);
+	Demodulator::setLowPassAudioFilter(audioSampleRate, bandwidth, am_mode);
+	setLowPassAudioFilterCutOffFrequency(bandwidth);;
 	demodulatorHandle = ampmodem_create(modulationIndex, am_mode, suppressed_carrier);
 	pMDecoder = std::make_unique<MorseDecoder>(audioSampleRate);
 	auto now = std::chrono::high_resolution_clock::now();
@@ -125,7 +125,7 @@ void AMDemodulator::operator()()
 	std::chrono::microseconds phasetime;
 	long SampleT;
 	
-	int lowPassAudioFilterCutOffFrequency {-1}, droppedFrames {0};
+	int FilterCutOffFrequency {-1}, droppedFrames {0};
 	SampleVector            audioSamples, audioFrames;
 	std::unique_lock<std::mutex>	lock_am(amdemod_mutex);
 	IQSampleVector			dc_iqsamples, iqsamples;
@@ -150,7 +150,7 @@ void AMDemodulator::operator()()
 	receiveIQBuffer->clear();
 	audioOutputBuffer->CopyUnderrunSamples(true);
 	audioOutputBuffer->clear_underrun();
-	lowPassAudioFilterCutOffFrequency = get_lowPassAudioFilterCutOffFrequency();
+	FilterCutOffFrequency = get_lowPassAudioFilterCutOffFrequency();
 	CreateSquelch(StreamMode::RRRF);
 
 	while (!stop_flag.load())
@@ -159,13 +159,14 @@ void AMDemodulator::operator()()
 		if (vfo.tune_flag.load())
 		{
 			vfo.tune_flag = false;
-			tune_offset(vfo.get_vfo_offset(true));
+			tune_offset(vfo.get_vfo_offset(true) + get_tuneShift());
 		}
 
-		if (lowPassAudioFilterCutOffFrequency != get_lowPassAudioFilterCutOffFrequency())
+		if (FilterCutOffFrequency != get_lowPassAudioFilterCutOffFrequency())
 		{
-			lowPassAudioFilterCutOffFrequency = get_lowPassAudioFilterCutOffFrequency();
-			setLowPassAudioFilter(audioSampleRate, lowPassAudioFilterCutOffFrequency);
+			FilterCutOffFrequency = get_lowPassAudioFilterCutOffFrequency();
+			setLowPassAudioFilter(audioSampleRate, FilterCutOffFrequency, am_mode);
+			printf("FilterCutOffFrequency = %d\n", FilterCutOffFrequency);
 		}
 
 		iqsamples = receiveIQBuffer->pull();
@@ -294,6 +295,7 @@ void AMDemodulator::process(IQSampleVector&	samples_in, SampleVector& audio)
 	mix_down(samples_in);
 	Resample(samples_in, filter1);
 	lowPassAudioFilter(filter1);
+	SsbShiftBack(filter1);
 	if (guirx.get_cw())
 		pMDecoder->decode(filter1);
 	for (auto col : filter1)

@@ -98,6 +98,7 @@ void gui_rx::filter_type_handler_cb_class(lv_event_t *e)
 		Settings_file.write_settings();
 		Demodulator::set_filter_type(filter_type);
 		gbar.set_filter_dropdown(gbar.get_filter_frequency());
+		enable_filter_settings(true);
 	}
 }
 
@@ -587,6 +588,7 @@ void gui_rx::init(lv_obj_t *o_tab, lv_coord_t w)
 	int slot = Settings_file.get_int("RX", "slot", 0);
 	lv_dropdown_set_selected(slots_dropdown, slot);
 	set_slider_slot();
+	enable_filter_settings(true);
 }
 
 void gui_rx::enable_filter_settings(bool enable)
@@ -594,9 +596,16 @@ void gui_rx::enable_filter_settings(bool enable)
 	if (enable)
 	{
 		lv_obj_clear_state(filter_type_dropdown, LV_STATE_DISABLED);
-		lv_obj_clear_state(filter_slider, LV_STATE_DISABLED);
-		lv_obj_clear_state(filter_order_dropdown, LV_STATE_DISABLED);
-		
+		if (get_filter_type_fir())
+		{
+			lv_obj_add_state(filter_slider, LV_STATE_DISABLED);
+			lv_obj_add_state(filter_order_dropdown, LV_STATE_DISABLED);			
+		}
+		else
+		{
+			lv_obj_clear_state(filter_slider, LV_STATE_DISABLED);
+			lv_obj_clear_state(filter_order_dropdown, LV_STATE_DISABLED);			
+		}
 	}
 	else
 	{

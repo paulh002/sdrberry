@@ -35,6 +35,7 @@ public:
 	
   private:
 	ampmodem		demodulatorHandle {nullptr};
+	liquid_ampmodem_type	am_mode;
 	std::unique_ptr<MorseDecoder> pMDecoder;
 	std::unique_ptr<LMSNoisereducer> pLMS;
 	std::unique_ptr<Xanr> pXanr;

@@ -195,6 +195,7 @@ void FMDemodulator::destroy_demodulator()
 	sp_fmdemod->stop_flag = true; 
 	fmdemod_thread.join();
 	sp_fmdemod.reset();
+	guirx.enable_filter_settings(true);
 }
 
 void FMDemodulator::setLowPassAudioFilterCutOffFrequency(int bandwidth)

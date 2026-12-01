@@ -90,6 +90,9 @@ Demodulator::~Demodulator()
 	if (tuneNCO != nullptr)
 		nco_crcf_destroy(tuneNCO);
 	tuneNCO = nullptr;
+	if (shiftNCO != nullptr)
+		nco_crcf_destroy(shiftNCO);
+	shiftNCO = nullptr;	
 	if (lowPassAudioFilterHandle)
 		iirfilt_crcf_destroy(lowPassAudioFilterHandle);
 	lowPassAudioFilterHandle = nullptr;
@@ -264,8 +267,10 @@ void Demodulator::tune_offset(long offset)
 		tuneOffsetFrequency = offset;
 		float rad_per_sample = ((2.0f * (float)M_PI * (float)(tuneOffsetFrequency)) / (float)ifSampleRate);
 		if (tuneNCO == nullptr)
+		{
 			tuneNCO = nco_crcf_create(LIQUID_NCO);
-		nco_crcf_set_phase(tuneNCO, 0.0f);
+			nco_crcf_set_phase(tuneNCO, 0.0f); 
+		}
 		nco_crcf_set_frequency(tuneNCO, rad_per_sample);
 	}
 	else
@@ -444,7 +449,7 @@ void Demodulator::lowPassAudioFilter(const IQSampleVector &filter_in,
 									 IQSampleVector &filter_out)
 {
 	if (get_lowPassAudioFilterChange())
-		setLowPassAudioFilter(lowpasssamplerate, lowPassAudioFilterCutOffFrequency);
+		setLowPassAudioFilter(lowpasssamplerate, lowPassAudioFilterCutOffFrequency, am_mode);
 
 	if (filter_type.load() <= (int)LIQUID_IIRDES_CHEBY2)
 	{
@@ -471,7 +476,7 @@ void Demodulator::lowPassAudioFilter(const IQSampleVector &filter_in,
 void Demodulator::lowPassAudioFilter(IQSampleVector &filter_in)
 {
 	if (get_lowPassAudioFilterChange())
-		setLowPassAudioFilter(lowpasssamplerate, lowPassAudioFilterCutOffFrequency);
+		setLowPassAudioFilter(lowpasssamplerate, lowPassAudioFilterCutOffFrequency, am_mode);
 
 	if (filter_type.load() <= (int)LIQUID_IIRDES_CHEBY2)
 	{
@@ -560,9 +565,66 @@ void Demodulator::mix_up(IQSampleVector &in)
 	}
 }
 
-void Demodulator::setLowPassAudioFilter(float samplerate, int band_width)
+/*
+void Demodulator::setSSBLowPassAudioFilter(float samplerate, int band_width, liquid_ampmodem_type am_mode)
 {
+	float half  = 0.5f * band_width;
+	float shift = half;
+		
+	if (am_mode == LIQUID_AMPMODEM_LSB)
+		shift = -half ;
+
+	if (am_mode == LIQUID_AMPMODEM_LSB || LIQUID_AMPMODEM_USB)
+	{
+		// tune mixer: carrier + shift moves the band centre to DC (ifSampleRate, e.g. 384 kHz)
+		tuneShift = floor(shift); // remember for tune_offset()
+		tune_offset(vfo.get_vfo_offset(true) + tuneShift);
+
+		// shift-back mixer (48 kHz, after the lowpass)
+		if (shiftNCO == nullptr)
+			shiftNCO = nco_crcf_create(LIQUID_NCO);
+		nco_crcf_set_frequency(shiftNCO, 2.0f * (float)M_PI * shift / (float)samplerate);
+	}
+	filter_offset = 0;
 	lowPassAudioFilterCutOffFrequency = band_width;
+	setLowPassAudioFilter(samplerate, half);
+}
+*/
+
+void Demodulator::SsbShiftBack(IQSampleVector &filter1)
+{
+	if (shiftNCO)
+	{
+		nco_crcf_mix_block_up(shiftNCO,
+			(liquid_float_complex*)filter1.data(),
+			(liquid_float_complex*)filter1.data(),
+			filter1.size());	
+	}
+}
+
+void Demodulator::setLowPassAudioFilter(float samplerate, int band_width, liquid_ampmodem_type am_mode)
+{
+	float half  = 0.5f * band_width;
+	float shift = half;
+	
+	lowPassAudioFilterCutOffFrequency = band_width;
+	Demodulator::am_mode = am_mode;
+	if (am_mode == LIQUID_AMPMODEM_LSB || LIQUID_AMPMODEM_USB)
+	{
+		if (am_mode == LIQUID_AMPMODEM_LSB)
+			shift = -half;
+
+		// tune mixer: carrier + shift moves the band centre to DC (ifSampleRate, e.g. 384 kHz)
+		tuneShift = floor(shift); // remember for tune_offset()
+		tune_offset(vfo.get_vfo_offset(true) + tuneShift);
+
+		// shift-back mixer (48 kHz, after the lowpass)
+		if (shiftNCO == nullptr)
+			shiftNCO = nco_crcf_create(LIQUID_NCO);
+		nco_crcf_set_frequency(shiftNCO, 2.0f * (float)M_PI * shift / (float)samplerate);
+		band_width = half;
+	}
+	
 	if (lowPassAudioFilterHandle)
 	{
 		iirfilt_crcf_destroy(lowPassAudioFilterHandle);
@@ -572,31 +634,37 @@ void Demodulator::setLowPassAudioFilter(float samplerate, int band_width)
 	if (filter_type.load() <= (int)LIQUID_IIRDES_CHEBY2)
 	{
 		int filtertype = LIQUID_IIRDES_LOWPASS;
-		float cutOffFrequency = band_width / samplerate;
+		float iirCutOffFrequency = band_width / samplerate;
 		float centerFrequency = 0.0;
 		lowpasssamplerate = samplerate;
-		if (filter_offset)
+		cutOffFrequency = iirCutOffFrequency;
+		if (filter_offset.load())
 		{
 			centerFrequency = filter_offset / samplerate;
 			filtertype = LIQUID_IIRDES_BANDPASS;
+			printf("filter_offset %d\n", filter_offset.load());
 		}
 
-		lowPassAudioFilterHandle = iirfilt_crcf_create_prototype((liquid_iirdes_filtertype)filter_type.load(), (liquid_iirdes_bandtype)filtertype, LIQUID_IIRDES_SOS, filter_order.load(), cutOffFrequency, centerFrequency, 0.1f, 60.0f);
+		lowPassAudioFilterHandle = iirfilt_crcf_create_prototype((liquid_iirdes_filtertype)filter_type.load(), (liquid_iirdes_bandtype)filtertype, LIQUID_IIRDES_SOS, filter_order.load(), iirCutOffFrequency, centerFrequency, 0.1f, 60.0f);
 		//iirfilt_crcf_print(lowPassAudioFilterHandle);
 	}
 	else
 	{
-		if (lowPassParksMcClellanFilterHandle)
-		{
-			firfilt_crcf_destroy(lowPassParksMcClellanFilterHandle);
-			lowPassParksMcClellanFilterHandle = nullptr;
+		float firCutOffFrequency = band_width / samplerate;
+		if (cutOffFrequency != firCutOffFrequency || !lowPassParksMcClellanFilterHandle)
+		{	cutOffFrequency = firCutOffFrequency;
+			if (lowPassParksMcClellanFilterHandle)
+			{
+				firfilt_crcf_destroy(lowPassParksMcClellanFilterHandle);
+				lowPassParksMcClellanFilterHandle = nullptr;
+			}
+			float firCutOffFrequency = band_width / samplerate;
+			if (band_width < 500)
+				firCutOffFrequency = 500.0 / samplerate;
+			lowPassParksMcClellanFilterHandle = firfilt_crcf_create_firdespm(248, firCutOffFrequency, 60.0f);
+			firfilt_crcf_set_scale(lowPassParksMcClellanFilterHandle, 2.0f * firCutOffFrequency);
+			//firfilt_crcf_print(lowPassParksMcClellanFilterHandle);
 		}
-		float cutOffFrequency = band_width / samplerate;
-		if (band_width < 500)
-			cutOffFrequency = 500.0 / samplerate;;
-		lowPassParksMcClellanFilterHandle = firfilt_crcf_create_firdespm(248, cutOffFrequency, 60.0f);
-		firfilt_crcf_set_scale(lowPassParksMcClellanFilterHandle, 2.0f * cutOffFrequency);
-		//firfilt_crcf_print(lowPassParksMcClellanFilterHandle);
 	}
 }
 

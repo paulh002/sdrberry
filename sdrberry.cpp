@@ -38,6 +38,7 @@
 #include "gui_gain.h"
 #include "gui_preset.h"
 #include "gui_rx.h"
+#include "gui_display.h"
 #include "gui_sdr.h"
 #include "gui_setup.h"
 #include "gui_speech.h"
@@ -46,6 +47,7 @@
 #include "gui_tx.h"
 #include "gui_recorder.h"
 #include "gui_mic.h"
+#include "gui_frontend.h"
 #include "i2cinput.h"
 #include "i2coutput.h"
 #include "sdrberry.h"
@@ -813,11 +815,12 @@ int main(int argc, char *argv[])
 	lv_obj_set_size(tabview_mid, LV_HOR_RES - 3, tabHeight);
 
 	tab["spectrum"] = (lv_tabview_add_tab(tabview_mid, "Spectrum"));
+	tab["display"] = (lv_tabview_add_tab(tabview_mid, "Display"));
 	tab["band"] = (lv_tabview_add_tab(tabview_mid, "Band"));
 	tab["Preset"] = (lv_tabview_add_tab(tabview_mid, "Presets"));
 	tab["rx"] = (lv_tabview_add_tab(tabview_mid, "RX"));
-	// tab["keyboard"] = (lv_tabview_add_tab(tabview_mid, LV_SYMBOL_KEYBOARD));
-	tab["squelch"] = (lv_tabview_add_tab(tabview_mid, "AGC"));
+	//tab["keyboard"] = (lv_tabview_add_tab(tabview_mid, LV_SYMBOL_KEYBOARD));
+	//tab["squelch"] = (lv_tabview_add_tab(tabview_mid, "AGC"));
 	tab["tx"] = (lv_tabview_add_tab(tabview_mid, "TX"));
 	tab["wsjtx"] = (lv_tabview_add_tab(tabview_mid, "Wsjtx"));
 	// tab["FreeDV"] = (lv_tabview_add_tab(tabview_mid, "FreeDV"));
@@ -829,15 +832,16 @@ int main(int argc, char *argv[])
 	gsetup.init(tab["settings"], keyboard_group, LV_HOR_RES - 3, tabHeight - buttonHeight);
 	SpectrumGraph.init(tab["spectrum"], 0, 0, LV_HOR_RES - 3, tabHeight - buttonHeight, ifrate);
 	gft8.init(tab["wsjtx"], keyboard_group, 0, 0, LV_HOR_RES - 3, tabHeight - buttonHeight);
-	guirx.init(tab["rx"], LV_HOR_RES - 3);
+	guirx.init(tab["rx"], lv_tabview_get_tab_btns(tabview_mid), LV_HOR_RES - 3, tabHeight - buttonHeight);
 	guisdr.init(tab["sdr"], LV_HOR_RES - 3, tabHeight - buttonHeight);
 	guipreset.init(tab["Preset"], LV_HOR_RES - 3, tabHeight - buttonHeight, button_group, keyboard_group);
-
+	guidisplay.init(tab["display"], LV_HOR_RES - 3);
+	
 	// freeDVTab.init(tab["FreeDV"], 0, 0, LV_HOR_RES - 3, tabHeight - buttonHeight);
 	// lv_btnmatrix_set_btn_ctrl(tab_buttons, hidetx, LV_BTNMATRIX_CTRL_DISABLED);
 	lv_tabview_enable_tab(tabview_mid, hidetx, false);
 
-	guisquelch.init(tab["squelch"], lv_tabview_get_tab_btns(tabview_mid), LV_HOR_RES - 3);
+	//guisquelch.init(tab["squelch"], lv_tabview_get_tab_btns(tabview_mid), LV_HOR_RES - 3);
 
 	/*static lv_style_t style_btn;
 	lv_style_init(&style_btn);
@@ -1007,6 +1011,7 @@ int main(int argc, char *argv[])
 		guisquelch.set_sdr_state();
 		gbar.set_mode(mode);
 		guigain.reset_gains();
+		guifrontend.check_preamp();
 		if (secondscreen)
 			secondscreen->init_vfo();
 		select_mode(mode); // start streaming
@@ -1063,7 +1068,7 @@ int main(int argc, char *argv[])
 			gui_vfo_inst.set_s_meter(signalstrength.get_signal_strength());
 			catinterface->SetSM((uint8_t)signalstrength.get_signal_strength());
 			if (mode == mode_ft8 || mode == mode_ft4 || mode == mode_wspr)
-				guift8bar.DrawWaterfall(guirx.get_waterfallgain() + (float)wsjtxWaterfallGain);
+				guift8bar.DrawWaterfall(guidisplay.get_waterfallgain() + (float)wsjtxWaterfallGain);
 			SpectrumGraph.DrawDisplay();
 			if (secondscreen != nullptr)
 			{

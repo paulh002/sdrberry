@@ -134,7 +134,9 @@
     <ClCompile Include="Gui_band.cpp" />
     <ClCompile Include="gui_bar.cpp" />
     <ClCompile Include="gui_cal.cpp" />
+    <ClCompile Include="gui_display.cpp" />
     <ClCompile Include="gui_edit_band.cpp" />
+    <ClCompile Include="gui_frontend.cpp" />
     <ClCompile Include="gui_ft8.cpp" />
     <ClCompile Include="gui_ft8bar.cpp" />
     <ClCompile Include="gui_gain.cpp" />
@@ -265,7 +267,9 @@
     <ClInclude Include="gui_bar.h" />
     <ClInclude Include="gui_bottom_bar.h" />
     <ClInclude Include="gui_cal.h" />
+    <ClInclude Include="gui_display.h" />
     <ClInclude Include="gui_edit_band.h" />
+    <ClInclude Include="gui_frontend.h" />
     <ClInclude Include="gui_ft8.h" />
     <ClInclude Include="gui_ft8bar.h" />
     <ClInclude Include="gui_gain.h" />

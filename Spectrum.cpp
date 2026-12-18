@@ -15,6 +15,7 @@
 #include "gui_bar.h"
 #include "gui_rx.h"
 #include "gui_bar.h"
+#include "gui_display.h"
 #include <linux/input.h>
 #include "lv_event_private.h"
 #include "lv_evdev_private.h"
@@ -478,7 +479,7 @@ void Spectrum::DrawDisplay()
 	upload_fft();
 	load_data();
 	if (waterfall)
-		waterfall->Draw(guirx.get_waterfallgain());
+		waterfall->Draw(guidisplay.get_waterfallgain());
 }
 
 void Spectrum::SetFftParts()
@@ -661,7 +662,7 @@ void Spectrum::load_data()
 void Spectrum::upload_fft()
 {
 	int i{0};
-	int noisefloor = guirx.get_spectrumgain();
+	int noisefloor = guidisplay.get_spectrumgain();
 	std::pair<vfo_spansetting, double> span_ex = vfo.compare_span_ex();
 
 	switch (span_ex.first)

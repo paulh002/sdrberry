@@ -4963,6 +4963,12 @@
     <ClCompile Include="remote_view.cpp">
       <Filter>Source files</Filter>
     </ClCompile>
+    <ClCompile Include="gui_display.cpp">
+      <Filter>Source files</Filter>
+    </ClCompile>
+    <ClCompile Include="gui_frontend.cpp">
+      <Filter>Source files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="sdrberry-Debug.vgdbsettings">
@@ -5478,6 +5484,12 @@
       <Filter>Header files</Filter>
     </ClInclude>
     <ClInclude Include="remote_view.h">
+      <Filter>Header files</Filter>
+    </ClInclude>
+    <ClInclude Include="gui_display.h">
+      <Filter>Header files</Filter>
+    </ClInclude>
+    <ClInclude Include="gui_frontend.h">
       <Filter>Header files</Filter>
     </ClInclude>
   </ItemGroup>

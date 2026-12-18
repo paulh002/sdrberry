@@ -14,7 +14,7 @@ void gui_squelch::init(lv_obj_t *o_tab, lv_obj_t *tabbuttons, lv_coord_t w)
 
 	const lv_coord_t x_margin = 10;
 	const lv_coord_t y_margin = 20;
-	const int x_number_buttons = 6;
+	const int x_number_buttons = 4;
 	const int y_number_buttons = 4;
 	const lv_coord_t tab_margin = 20;
 
@@ -90,9 +90,15 @@ void gui_squelch::init(lv_obj_t *o_tab, lv_obj_t *tabbuttons, lv_coord_t w)
 	if (squelch_mode > 3 || squelch_mode < 0)
 		squelch_mode = 0;
 	lv_obj_add_state(button[squelch_mode], LV_STATE_CHECKED);
-	ibutton_y++;
 	attack_release_slider = lv_slider_create(o_tab);
-	lv_obj_set_width(attack_release_slider, w / 2 - 50);
+	if (screenWidth < 1200)
+	{
+		lv_obj_set_width(attack_release_slider, w / 2 - 50); 
+	}
+	else
+	{
+		lv_obj_set_width(attack_release_slider, w - 50);			
+	}
 	lv_slider_set_range(attack_release_slider, 1, 1000);
 	lv_obj_align_to(attack_release_slider, o_tab, LV_ALIGN_TOP_LEFT, x_margin, ibutton_y * button_height_margin + 10);
 	lv_obj_add_event_cb(attack_release_slider, attack_release_slider_event_cb, LV_EVENT_VALUE_CHANGED, (void *)this);
@@ -102,15 +108,25 @@ void gui_squelch::init(lv_obj_t *o_tab, lv_obj_t *tabbuttons, lv_coord_t w)
 	lv_label_set_text(attack_release_slider_label, "attack_release");
 	lv_obj_align_to(attack_release_slider_label, attack_release_slider, LV_ALIGN_TOP_MID, 0, -20);
 	set_attack_release_slider(Settings_file.get_int("Squelch", "attack_release", 1));
-
-	// lv_obj_align_to(threshold_slider_label, o_tab, LV_ALIGN_CENTER, 0, -40);
+	
 	threshold_slider_label = lv_label_create(o_tab);
 	lv_label_set_text(threshold_slider_label, "threshold -10 db");
 
 	threshold_slider = lv_slider_create(o_tab);
-	lv_obj_set_width(threshold_slider, w / 2 - 50);
+	int xx_margin;
+	if (screenWidth < 1200)
+	{
+		lv_obj_set_width(threshold_slider, w / 2 - 50); 
+		xx_margin = x_margin + w / 2;
+	}
+	else
+	{
+		ibutton_y++;
+		xx_margin = x_margin;
+		lv_obj_set_width(threshold_slider, w - 50);			
+	}
 	lv_slider_set_range(threshold_slider, -1000, 0);
-	lv_obj_align_to(threshold_slider, o_tab, LV_ALIGN_TOP_LEFT, w / 2, ibutton_y * button_height_margin + 10);
+	lv_obj_align_to(threshold_slider, o_tab, LV_ALIGN_TOP_LEFT, xx_margin, ibutton_y * button_height_margin + 10);
 	lv_obj_add_event_cb(threshold_slider, threshold_slider_event_cb, LV_EVENT_VALUE_CHANGED, (void *)this);
 	set_threshold_slider(Settings_file.get_int("Squelch", "threshold", -10));
 	lv_group_add_obj(m_button_group, threshold_slider);
@@ -118,7 +134,14 @@ void gui_squelch::init(lv_obj_t *o_tab, lv_obj_t *tabbuttons, lv_coord_t w)
 
 	ibutton_y++;
 	agc_gain_slider = lv_slider_create(o_tab);
-	lv_obj_set_width(agc_gain_slider, w / 2 - 50);
+	if (screenWidth < 1200)
+	{
+		lv_obj_set_width(agc_gain_slider, w / 2 - 50);				
+	}
+	else
+	{
+		lv_obj_set_width(agc_gain_slider, w - 50);		
+	}
 	lv_slider_set_range(agc_gain_slider, -400, 0);
 	lv_obj_align_to(agc_gain_slider, o_tab, LV_ALIGN_TOP_LEFT, x_margin, ibutton_y * button_height_margin + 10);
 	lv_obj_add_event_cb(agc_gain_slider, agc_gain_event_cb, LV_EVENT_VALUE_CHANGED, (void *)this);
@@ -129,9 +152,18 @@ void gui_squelch::init(lv_obj_t *o_tab, lv_obj_t *tabbuttons, lv_coord_t w)
 	lv_obj_align_to(agc_gain_label, agc_gain_slider, LV_ALIGN_TOP_MID, 0, -20);
 
 	agc_delay_slider = lv_slider_create(o_tab);
-	lv_obj_set_width(agc_delay_slider, w / 2 - 50);
+	if (screenWidth < 1200)
+	{
+		lv_obj_set_width(agc_delay_slider, w / 2 - 50);				
+	}
+	else
+	{
+		ibutton_y++;
+		lv_obj_set_width(agc_delay_slider, w - 50);		
+	}
+	
 	lv_slider_set_range(agc_delay_slider, 1, 800);
-	lv_obj_align_to(agc_delay_slider, o_tab, LV_ALIGN_TOP_LEFT, w / 2, ibutton_y * button_height_margin + 10);
+	lv_obj_align_to(agc_delay_slider, o_tab, LV_ALIGN_TOP_LEFT, xx_margin, ibutton_y * button_height_margin + 10);
 	lv_obj_add_event_cb(agc_delay_slider, agc_delay_event_cb, LV_EVENT_VALUE_CHANGED, (void *)this);
 	lv_group_add_obj(m_button_group, agc_delay_slider);
 

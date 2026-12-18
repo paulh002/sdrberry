@@ -1,6 +1,8 @@
 #include "gui_rx.h"
 #include "gui_bar.h"
 #include "gui_vfo.h"
+#include "gui_squelch.h"
+#include "gui_frontend.h"
 #include "Catinterface.h"
 #include "Demodulator.h"
 #include "Spectrum.h"
@@ -52,25 +54,6 @@ bool gui_rx::get_cw()
 	return lv_obj_get_state(check_cw) & LV_STATE_CHECKED;
 }
 
-void gui_rx::waterfallsize_slider_event_class(lv_event_t *e)
-{
-	lv_event_code_t code = lv_event_get_code(e);
-	lv_obj_t *obj = (lv_obj_t *)lv_event_get_target(e);
-	if (code == LV_EVENT_VALUE_CHANGED)
-	{
-		std::string buf = strlib::sprintf("Waterfallsize %d", lv_slider_get_value(obj));
-		lv_label_set_text(waterfallsize_slider_label, buf.c_str());
-		waterfallsize = lv_slider_get_value(obj);
-		Settings_file.save_int("Radio", "waterfallsize", waterfallsize);
-		SpectrumGraph.setWaterfallSize(waterfallsize);
-		if (secondscreen)
-		{
-			secondscreen->setWaterfallSize(waterfallsize);
-		}
-		Settings_file.write_settings();
-	}
-}
-
 void gui_rx::noise_handler_class(lv_event_t *e)
 {
 	lv_event_code_t code = lv_event_get_code(e);
@@ -120,37 +103,6 @@ void gui_rx::filter_slider_event_cb_class(lv_event_t *e)
 		Settings_file.save_int("Radio", "low-cut", 10 * lv_slider_get_value(obj));
 		Settings_file.write_settings();
 		Demodulator::set_filter_offset(10 * lv_slider_get_value(obj));
-	}
-}
-
-void gui_rx::event_handler_hold_class(lv_event_t *e)
-{
-	lv_event_code_t code = lv_event_get_code(e);
-	lv_obj_t *obj = (lv_obj_t *)lv_event_get_target(e);
-	
-	if (lv_obj_get_state(obj) & LV_STATE_CHECKED)
-	{
-		SpectrumGraph.enable_second_data_series(true);
-	}
-	else
-	{
-		SpectrumGraph.enable_second_data_series(false);
-	}
-}
-
-void gui_rx::smeter_delay_event_cb_class(lv_event_t *e)
-{
-	lv_event_code_t code = lv_event_get_code(e);
-	lv_obj_t *obj = (lv_obj_t *)lv_event_get_target(e);
-	if (code == LV_EVENT_VALUE_CHANGED)
-	{
-		int delay = lv_slider_get_value(obj);
-		std::string buf = strlib::sprintf("s meter delay %d", delay);
-		Settings_file.save_int("Radio", "s-meter-delay", delay);
-		Settings_file.write_settings();
-		lv_label_set_text(smeter_delay_slider_label, buf.c_str());
-		gui_vfo_inst.set_smeter_delay(delay);
-		printf("smeter delay %d\n", delay);
 	}
 }
 
@@ -220,124 +172,12 @@ void gui_rx::filter_order_handler_cb_class(lv_event_t *e)
 	}
 }
 
-void gui_rx::storeslots()
-{
-	std::vector<int> val;
-
-	uint32_t sel = lv_dropdown_get_selected(slots_dropdown);
-	Settings_file.get_array_int("RX", "s-meter-offset", val);
-	if (!val.size())
-		val.assign({100, 100, 100, 100});
-	val.at(sel) = lv_slider_get_value(signal_strength_offset_slider);
-	Settings_file.set_array_int("RX", "s-meter-offset", val);
-
-	val.clear();
-	Settings_file.get_array_int("RX", "Waterfallgain", val);
-	if (!val.size())
-		val.assign({35, 35, 35, 35});
-	val.at(sel) = lv_slider_get_value(waterfall_slider);
-	Settings_file.set_array_int("RX", "Waterfallgain", val);
-
-	val.clear();
-	Settings_file.get_array_int("RX", "Spectrumgain", val);
-	if (!val.size())
-		val.assign({0, 0, 0, 0});
-	val.at(sel) = lv_slider_get_value(spectrum_slider);
-	Settings_file.set_array_int("RX", "Spectrumgain", val);
-	Settings_file.write_settings();
-}
-
-void gui_rx::slots_dropdown_handler_cb_class(lv_event_t *e)
-{
-	lv_event_code_t code = lv_event_get_code(e);
-	lv_obj_t *obj = (lv_obj_t *)lv_event_get_target(e);
-	if (code == LV_EVENT_VALUE_CHANGED)
-	{
-		set_slider_slot();
-		Settings_file.save_int("RX", "slot", lv_dropdown_get_selected(slots_dropdown));
-		Settings_file.write_settings();
-	}
-}
-
-int  gui_rx::get_storeslots(std::string item)
-{
-	std::vector<int> val;
-	
-	uint32_t sel = lv_dropdown_get_selected(slots_dropdown);
-	Settings_file.get_array_int("RX", item.c_str(), val);
-	if (val.size() > 0)
-		return val.at(sel);
-	return 0;
-}
-
-void gui_rx::storeslot_button_event_cb_class(lv_event_t *e)
-{
-	lv_event_code_t code = lv_event_get_code(e);
-	lv_obj_t *obj = (lv_obj_t *)lv_event_get_target(e);
-	if (code == LV_EVENT_CLICKED)
-	{
-		storeslots();
-	}
-}
-
-void gui_rx::set_slider_slot()
-{
-	waterfallgain = get_storeslots("Waterfallgain");
-	lv_slider_set_value(waterfall_slider, waterfallgain, LV_ANIM_OFF);
-	std::string buf = strlib::sprintf("Waterfall level %d db", lv_slider_get_value(waterfall_slider));
-	lv_label_set_text(waterfall_slider_label, buf.c_str());
-
-	spectrumgain = get_storeslots("Spectrumgain");
-	lv_slider_set_value(spectrum_slider, spectrumgain, LV_ANIM_OFF);
-	buf = strlib::sprintf("Spectrum level %d db", spectrumgain);
-	lv_label_set_text(spectrum_slider_label, buf.c_str());
-
-	int signal_strength_offset = get_storeslots("s-meter-offset");
-	lv_slider_set_value(signal_strength_offset_slider, signal_strength_offset, LV_ANIM_OFF);
-	signalstrength.set_signal_strength_offset((double)signal_strength_offset);
-	buf = strlib::sprintf("s meter offset %d", signal_strength_offset);
-	lv_label_set_text(signal_strength_offset_slider_label, buf.c_str());
-}
-
-void gui_rx::waterfall_slider_event_cb_class(lv_event_t *e)
-{
-	lv_obj_t *slider = (lv_obj_t *)lv_event_get_target(e);
-
-	waterfallgain = lv_slider_get_value(slider);
-	std::string buf = strlib::sprintf("Waterfall level %d db", waterfallgain);
-	lv_label_set_text(waterfall_slider_label, buf.c_str());
-	lv_obj_align_to(waterfall_slider_label, waterfall_slider, LV_ALIGN_OUT_TOP_MID, 0, -10);	
-}
-
-void gui_rx::spectrum_slider_event_cb_class(lv_event_t *e)
-{
-	lv_obj_t *slider = (lv_obj_t *)lv_event_get_target(e);
-
-	spectrumgain = lv_slider_get_value(slider);
-	std::string buf = strlib::sprintf("Spectrum level %d db", spectrumgain);
-	lv_label_set_text(spectrum_slider_label, buf.c_str());
-	lv_obj_align_to(spectrum_slider_label, spectrum_slider, LV_ALIGN_OUT_TOP_MID, 0, -10);
-}
-
-void gui_rx::signal_strength_offset_event_class(lv_event_t *e)
-{
-	lv_event_code_t code = lv_event_get_code(e);
-	lv_obj_t *obj = (lv_obj_t *)lv_event_get_target(e);
-	if (code == LV_EVENT_VALUE_CHANGED)
-	{
-		int signal_strength_offset = lv_slider_get_value(obj);
-		std::string buf = strlib::sprintf("s meter offset %d", signal_strength_offset);
-		lv_label_set_text(signal_strength_offset_slider_label, buf.c_str());
-		signalstrength.set_signal_strength_offset((double)signal_strength_offset);
-	}
-}
-
 int gui_rx::get_noise()
 {
 	return lv_dropdown_get_selected(drp_noise);
 }
 
-void gui_rx::init(lv_obj_t *o_tab, lv_coord_t w)
+void gui_rx::init(lv_obj_t *o_tab, lv_obj_t *tabbuttons, lv_coord_t w, lv_coord_t h)
 {
 
 	const lv_coord_t x_margin = 10;
@@ -353,6 +193,8 @@ void gui_rx::init(lv_obj_t *o_tab, lv_coord_t w)
 	int button_height_margin = button_height + y_margin;
 	int ibutton_x = 0, ibutton_y = 0;
 	
+
+	
 	lv_obj_set_style_pad_top(o_tab, 10, LV_PART_MAIN);
 	lv_obj_set_style_pad_bottom(o_tab, 5, LV_PART_MAIN);
 	lv_obj_set_style_pad_right(o_tab, 5, LV_PART_MAIN);
@@ -362,10 +204,39 @@ void gui_rx::init(lv_obj_t *o_tab, lv_coord_t w)
 	lv_obj_clear_flag(tileview, LV_OBJ_FLAG_SCROLL_ELASTIC);
 	gain_tile = lv_tileview_add_tile(tileview, 0, 2, (lv_dir_t)(LV_DIR_BOTTOM | LV_DIR_TOP));
 	guigain.init(gain_tile, w, screenWidth);
-	main_tile = lv_tileview_add_tile(tileview, 0, 0, (lv_dir_t)(LV_DIR_BOTTOM | LV_DIR_TOP));
-	settings_tile = lv_tileview_add_tile(tileview, 0, 1, (lv_dir_t)(LV_DIR_BOTTOM | LV_DIR_TOP));
-
-	lv_obj_set_style_pad_top(settings_tile, 0, LV_PART_MAIN);
+	main_tile = lv_tileview_add_tile(tileview, 0, 1, (lv_dir_t)(LV_DIR_BOTTOM | LV_DIR_TOP));
+	page1_tile = lv_tileview_add_tile(tileview, 0, 0, (lv_dir_t)(LV_DIR_BOTTOM | LV_DIR_TOP));
+	lv_obj_set_style_pad_top(page1_tile, 0, LV_PART_MAIN);
+	
+	lv_style_init(&box_style);
+	lv_style_set_radius(&box_style, 0);
+	lv_style_set_bg_color(&box_style, lv_color_black());
+	lv_style_set_bg_opa(&box_style, 0); //LV_OPA_100
+	lv_style_set_border_width(&box_style, 0);
+	lv_style_set_border_color(&box_style, lv_color_black());
+	
+	if (screenWidth < 1200)
+	{
+		guisquelch.init(page1_tile, tabbuttons, w);	
+	}
+	else
+	{
+		agc_box = lv_obj_create(page1_tile);
+		lv_obj_add_style(agc_box, &box_style, 0);
+		lv_obj_set_style_pad_top(agc_box, 0, LV_PART_MAIN);
+		lv_obj_clear_flag(agc_box, LV_OBJ_FLAG_SCROLLABLE);
+		lv_obj_set_size(agc_box, w / 2, h);
+		guisquelch.init(agc_box, tabbuttons, w / 2);
+	
+		antenne_box = lv_obj_create(page1_tile);
+		lv_obj_add_style(antenne_box, &box_style, 0);
+		lv_obj_set_style_pad_top(antenne_box, 0, LV_PART_MAIN);
+		lv_obj_clear_flag(antenne_box, LV_OBJ_FLAG_SCROLLABLE);
+		lv_obj_set_size(antenne_box, w / 2 - 20, h);
+		lv_obj_set_x(antenne_box, w / 2);
+		guifrontend.init(antenne_box, tabbuttons, w / 2 - 20);
+	}
+	
 	lv_style_init(&style_btn);
 	lv_style_set_radius(&style_btn, 10);
 	lv_style_set_bg_color(&style_btn, lv_color_make(0x60, 0x60, 0x60));
@@ -379,8 +250,8 @@ void gui_rx::init(lv_obj_t *o_tab, lv_coord_t w)
 	lv_style_set_outline_opa(&style_btn, 255);
 	lv_obj_clear_flag(o_tab, LV_OBJ_FLAG_SCROLLABLE);
 	lv_obj_clear_flag(main_tile, LV_OBJ_FLAG_SCROLLABLE);
-	lv_obj_clear_flag(settings_tile, LV_OBJ_FLAG_SCROLLABLE);
-
+	lv_obj_clear_flag(page1_tile, LV_OBJ_FLAG_SCROLLABLE);
+	
 	button_group = lv_group_create();
 	
 	lv_obj_t *filter_type_label = lv_label_create(main_tile);
@@ -471,123 +342,8 @@ void gui_rx::init(lv_obj_t *o_tab, lv_coord_t w)
 	lv_obj_align(check_cw, LV_ALIGN_TOP_LEFT, x_margin, 2 * y_margin + (ibutton_y + 1) * button_height_margin);
 	lv_group_add_obj(button_group, check_cw);
 
-	waterfallgain = 35;
-	waterfall_slider = lv_slider_create(settings_tile);
-	lv_obj_set_width(waterfall_slider, w / 2 - 50);
-	lv_slider_set_range(waterfall_slider, -20, 100);
-	lv_obj_align(waterfall_slider, LV_ALIGN_TOP_LEFT, x_margin, 3 * y_margin);
-
-	//lv_obj_align_to(waterfall_slider, noise_slider, LV_ALIGN_OUT_BOTTOM_MID, 0, 30);
-	lv_obj_add_event_cb(waterfall_slider, waterfall_slider_event_cb, LV_EVENT_VALUE_CHANGED, (void *)this);
-	lv_group_add_obj(button_group, waterfall_slider);
-	lv_slider_set_value(waterfall_slider, waterfallgain, LV_ANIM_OFF);
-
-	waterfall_slider_label = lv_label_create(settings_tile);
-	buf = strlib::sprintf("Waterfall level %d db", waterfallgain);
-	lv_label_set_text(waterfall_slider_label, buf.c_str());
-	lv_obj_align_to(waterfall_slider_label, waterfall_slider, LV_ALIGN_OUT_TOP_MID, 0, -10);
-
-	waterfallsize = Settings_file.get_int("Radio", "waterfallsize", 3);
-	waterfallsize_slider = lv_slider_create(settings_tile);
-	lv_obj_set_width(waterfallsize_slider, w / 2 - 50);
-	lv_slider_set_range(waterfallsize_slider, 0, 10);
-	//lv_obj_align_to(waterfallsize_slider, waterfall_slider, LV_ALIGN_OUT_BOTTOM_MID, 0, 30);
-	lv_obj_align(waterfallsize_slider, LV_ALIGN_TOP_RIGHT, x_margin * -2, 3 * y_margin);
-	lv_obj_add_event_cb(waterfallsize_slider, waterfallsize_slider_event_cb, LV_EVENT_VALUE_CHANGED, (void *)this);
-	lv_group_add_obj(button_group, waterfallsize_slider);
-	lv_slider_set_value(waterfallsize_slider, waterfallsize, LV_ANIM_OFF);
-
-	waterfallsize_slider_label = lv_label_create(settings_tile);
-	buf = strlib::sprintf("Waterfallsize %d", waterfallsize);
-	lv_label_set_text(waterfallsize_slider_label, buf.c_str());
-	lv_obj_align_to(waterfallsize_slider_label, waterfallsize_slider, LV_ALIGN_OUT_TOP_MID, 0, -10);
-
-	int signal_strength_offset = 100;
-	signalstrength.set_signal_strength_offset(signal_strength_offset);
-	signal_strength_offset_slider = lv_slider_create(settings_tile);
-	lv_obj_set_width(signal_strength_offset_slider, w / 2 - 50);
-	lv_slider_set_range(signal_strength_offset_slider, 0, 400);
-	lv_obj_align_to(signal_strength_offset_slider, waterfall_slider, LV_ALIGN_OUT_BOTTOM_MID, 0, 30);
-	lv_obj_add_event_cb(signal_strength_offset_slider, signal_strength_offset_event_cb, LV_EVENT_VALUE_CHANGED, (void *)this);
-	lv_group_add_obj(button_group, signal_strength_offset_slider);
-	lv_slider_set_value(signal_strength_offset_slider, signal_strength_offset, LV_ANIM_OFF);
-
-	signal_strength_offset_slider_label = lv_label_create(settings_tile);
-	buf = strlib::sprintf("s meter offset %d", signal_strength_offset);
-	lv_label_set_text(signal_strength_offset_slider_label, buf.c_str());
-	lv_obj_align_to(signal_strength_offset_slider_label, signal_strength_offset_slider, LV_ALIGN_OUT_TOP_MID, 0, -10);
-
-	int smeter_delay = Settings_file.get_int("Radio", "s-meter-delay", 0);
-	smeter_delay_slider = lv_slider_create(settings_tile);
-	lv_obj_set_width(smeter_delay_slider, w / 2 - 50);
-	lv_slider_set_range(smeter_delay_slider, 0, 4);
-	lv_obj_align_to(smeter_delay_slider, waterfallsize_slider, LV_ALIGN_OUT_BOTTOM_MID, 0, 30);
-	lv_obj_add_event_cb(smeter_delay_slider, smeter_delay_event_cb, LV_EVENT_VALUE_CHANGED, (void *)this);
-	lv_group_add_obj(button_group, smeter_delay_slider);
-	lv_slider_set_value(smeter_delay_slider, smeter_delay, LV_ANIM_OFF);
-	
-	smeter_delay_slider_label = lv_label_create(settings_tile);
-	buf = strlib::sprintf("s meter delay %d", smeter_delay);
-	lv_label_set_text(smeter_delay_slider_label, buf.c_str());
-	lv_obj_align_to(smeter_delay_slider_label, smeter_delay_slider, LV_ALIGN_OUT_TOP_MID, 0, -10);
-
-	lv_obj_t *slot_label = lv_label_create(settings_tile);
-	lv_label_set_text(slot_label, "slot");
-	lv_obj_align_to(slot_label, smeter_delay_slider, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 10);
-
-	int sel = Settings_file.get_int("RX", "slot", 0);
-	slots_dropdown = lv_dropdown_create(settings_tile);
-	lv_group_add_obj(button_group, slots_dropdown);
-	lv_obj_align_to(slots_dropdown, slot_label, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 10);
-	lv_obj_add_event_cb(slots_dropdown, slots_dropdown_handler_cb, (lv_event_code_t)LV_EVENT_VALUE_CHANGED, (void *)this);
-	lv_dropdown_set_options(slots_dropdown, "1\n" "2\n" "3\n" "4\n");
-	lv_dropdown_set_selected(slots_dropdown, sel);
-
-	storeslot_button = lv_btn_create(settings_tile);
-	lv_group_add_obj(button_group, storeslot_button);
-	lv_obj_add_style(storeslot_button, &style_btn, 0);
-	lv_obj_align_to(storeslot_button, slots_dropdown, LV_ALIGN_OUT_RIGHT_MID, 10, -1 * y_margin);
-	lv_obj_set_size(storeslot_button, button_width, button_height);
-	lv_obj_add_event_cb(storeslot_button, storeslot_button_event_cb, LV_EVENT_CLICKED, (void *)this);
-	lv_obj_t *lv_label = lv_label_create(storeslot_button);
-	lv_label_set_text(lv_label, "Store");
-	lv_obj_center(lv_label);
-
-	spectrum_slider = lv_slider_create(settings_tile);
-	lv_obj_set_width(spectrum_slider, w / 2 - 50);
-	lv_slider_set_range(spectrum_slider, -50, 50);
-	lv_obj_align_to(spectrum_slider, signal_strength_offset_slider, LV_ALIGN_OUT_BOTTOM_MID, 0, 30);
-	lv_obj_add_event_cb(spectrum_slider, spectrum_slider_event_cb, LV_EVENT_VALUE_CHANGED, (void *)this);
-	lv_group_add_obj(button_group, spectrum_slider);
-	lv_slider_set_value(spectrum_slider, spectrumgain, LV_ANIM_OFF);
-
-	spectrum_slider_label = lv_label_create(settings_tile);
-	buf = strlib::sprintf("Spectrum level %d db", 0);
-	lv_label_set_text(spectrum_slider_label, buf.c_str());
-	lv_obj_align_to(spectrum_slider_label, spectrum_slider, LV_ALIGN_OUT_TOP_MID, 0, -10);
-
-	spectrum_hold = lv_checkbox_create(settings_tile);
-	lv_checkbox_set_text(spectrum_hold, "Spectrum hold");
-	lv_obj_add_event_cb(spectrum_hold, event_handler_hold, LV_EVENT_VALUE_CHANGED, (void *)this);
-	lv_obj_add_flag(spectrum_hold, LV_OBJ_FLAG_CHECKABLE);
-	lv_obj_align_to(spectrum_hold, spectrum_slider, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 30);
-	lv_group_add_obj(button_group, spectrum_hold);
-
-	spectrum_color = lv_checkbox_create(settings_tile);
-	lv_checkbox_set_text(spectrum_color, "Spectrum color blue white");
-	lv_obj_add_event_cb(spectrum_color, event_handler_color, LV_EVENT_VALUE_CHANGED, (void *)this);
-	lv_obj_add_flag(spectrum_color, LV_OBJ_FLAG_CHECKABLE);
-	lv_obj_align_to(spectrum_color, spectrum_hold, LV_ALIGN_OUT_RIGHT_MID, x_margin , 0);
-	lv_group_add_obj(button_group, spectrum_color);
-	if (Settings_file.get_int("Radio", "spectrum_color", 0))	
-		lv_obj_add_state(spectrum_color, LV_STATE_CHECKED);
-	
 	lv_group_add_obj(button_group, lv_tabview_get_tab_btns(tabview_mid));
 	lv_obj_set_tile_id(tileview, 0, 0, LV_ANIM_OFF);
-
-	int slot = Settings_file.get_int("RX", "slot", 0);
-	lv_dropdown_set_selected(slots_dropdown, slot);
-	set_slider_slot();
 	enable_filter_settings(true);
 }
 
@@ -627,25 +383,5 @@ void gui_rx::noise_slider_event_cb_class(lv_event_t *e)
 	if (gbar.get_noise())
 	{
 		Demodulator::set_noise_threshold(lv_slider_get_value(slider));
-	}
-}
-
-void gui_rx::event_handler_color_class(lv_event_t *e)
-{
-	lv_event_code_t code = lv_event_get_code(e);
-	lv_obj_t *obj = (lv_obj_t *)lv_event_get_target(e);
-	if (code == LV_EVENT_VALUE_CHANGED)
-	{
-		if (lv_obj_get_state(obj) & LV_STATE_CHECKED)
-		{
-			SpectrumGraph.set_color(1);
-			Settings_file.save_int("Radio", "spectrum_color", 1);
-		}
-		else
-		{
-			SpectrumGraph.set_color(0);
-			Settings_file.save_int("Radio", "spectrum_color", 0);
-		}
-		Settings_file.write_settings();
 	}
 }

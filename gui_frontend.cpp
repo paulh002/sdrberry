@@ -140,6 +140,8 @@ void gui_frontend::attenuator_slider_event_class(lv_event_t *e)
 	{
 		std::string buf = strlib::sprintf("attenuation %d db", att_steps * lv_slider_get_value(obj));
 		lv_label_set_text(attenuator_slider_label, buf.c_str());
+		std::string att = "ATT";
+		SdrDevices.SdrDevices.at(default_radio)->setGain(SOAPY_SDR_RX, guisdr.get_current_rx_channel(), att, lv_slider_get_value(obj));
 	}
 }
 

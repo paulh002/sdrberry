@@ -5,6 +5,7 @@
 #include "gui_ft8bar.h"
 #include "gui_bar.h"
 #include "gui_sdr_settings.h"
+#include "gui_frontend.h"
 #include "SecondScreen.h"
 
 gui_sdr guisdr;
@@ -515,12 +516,14 @@ void gui_sdr::init_bandwidth()
 
 void gui_sdr::init_antenna()
 {
+	guifrontend.reset_antenna();
 	lv_dropdown_clear_options(d_antenna);
 	try
 	{
 		for (auto col : SdrDevices.SdrDevices.at(default_radio)->get_antennas(0))
 		{
 			lv_dropdown_add_option(d_antenna, col.c_str(), LV_DROPDOWN_POS_LAST);
+			guifrontend.add_antenna(col);
 		}
 		int ii = Settings_file.get_int(default_radio, "antenna");
 		lv_dropdown_set_selected(d_antenna, ii);

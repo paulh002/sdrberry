@@ -127,6 +127,27 @@ void gui_frontend::button_handler_class(lv_event_t *e)
 			lv_obj_clear_state(button[ant1_button], LV_STATE_CHECKED);
 			lv_obj_clear_state(button[ant2_button], LV_STATE_CHECKED);
 			lv_obj_add_state(obj, LV_STATE_CHECKED); 
+			if (obj == button[ant1_button] && antennas.size() >= 3)
+			{
+				SdrDevices.SdrDevices[default_radio]->setAntenna(SOAPY_SDR_RX, 0, antennas.at(0));
+			}
+			if (obj == button[ant2_button] && antennas.size() >= 3)
+			{
+				SdrDevices.SdrDevices[default_radio]->setAntenna(SOAPY_SDR_RX, 0, antennas.at(1));
+			}
+		}
+		if (obj == button[split_button] && antennas.size() >= 3)
+		{
+			if (lv_obj_get_state(button[split_button]) & LV_STATE_CHECKED)
+			{
+				std::string ant = antennas.at(2) + "1";
+				SdrDevices.SdrDevices[default_radio]->setAntenna(SOAPY_SDR_RX, 0, ant);
+			}
+			else
+			{
+				std::string ant = antennas.at(2) + "0";
+				SdrDevices.SdrDevices[default_radio]->setAntenna(SOAPY_SDR_RX, 0, ant);
+			}				
 		}
 	}
 }
@@ -198,4 +219,14 @@ void gui_frontend::check_attenuator()
 void gui_frontend::set_attenuator_slider(int value)
 {
 	
+}
+
+void gui_frontend::add_antenna(std::string ant)
+{
+	antennas.push_back(ant);
+}
+
+void gui_frontend::reset_antenna()
+{
+	antennas.clear();
 }

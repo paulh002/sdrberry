@@ -181,7 +181,7 @@ This is automaticly done using the install_js8.sh script.
 ./setup_pipewire.sh
 ./install_js8.sh
 ```
-![Image](https://github.com/paulh002/sdrberry/blob/0354b16771afa0fb7ccf55b9a41a7d6fa6422540/images/js8call.jpg)
+![Image](https://github.com/paulh002/sdrberry/blob/build/images/js8call3.jpg)
 
 ## Tranceiver with sdrberry and radioberry
 ![sdrberry](https://github.com/paulh002/sdrberry/blob/0354b16771afa0fb7ccf55b9a41a7d6fa6422540/images/rb_tranceiver.jpg)

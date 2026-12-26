@@ -12,6 +12,7 @@
 #include "gui_gain.h"
 #include "vfo.h"
 #include "SecondScreen.h"
+#include "gui_frontend.h"
 
 const int buttontx = 0;
 const int buttontune = 1;
@@ -46,7 +47,7 @@ std::vector<int> FilterValues{100, 250, 500, 1000, 1500, 2000, 2500, 3000, 3500,
 std::vector<std::string> ModesTypes{"USB", "LSB", "CW", "DSB", "AM", "FM", "bFM", "FT8", "FT4", "WSPR", "Echo"};
 std::vector<int> ModesCodes{mode_usb, mode_lsb, mode_cw, mode_dsb, mode_am, mode_narrowband_fm, mode_broadband_fm, mode_ft8, mode_ft4, mode_wspr, mode_echo};
 std::vector<std::string> preamTypes{"off", "5db", "10db", "15db"};
-std::vector<std::string> attnTypes{"off", "-10db", "-20db", "-30db", "-40db"};
+std::vector<std::string> attnTypes{"off", "-3db","-6db","-9db","-12db", "-15db", "-18db", "-21db"};
 std::vector<std::string> MarkerTypes{"off", "M 1", "M 2"};
 std::map<int, int> ModesMap{{mode_usb, 0}, {mode_lsb, 1}, {mode_cw, 2}, {mode_dsb, 3}, {mode_am, 4}, {mode_narrowband_fm, 5}, {mode_broadband_fm, 6}, {mode_ft8, 7}, {mode_ft4, 8}, {mode_wspr, 9}, {mode_echo, 10}};
 
@@ -239,6 +240,7 @@ void gui_bar::bar_button_handler_class(lv_event_t *e)
 		}
 		lv_label_set_text(label[buttonatt], txt.c_str());
 		lv_obj_clear_state(get_button_obj(buttonatt), LV_STATE_CHECKED);
+		guifrontend.set_attenuator_slider(i * -1);
 		return;
 	}
 
@@ -1158,4 +1160,15 @@ void gui_bar::enable_digital_mode(bool enable)
 		lv_obj_remove_state(button[buttonnoise], LV_STATE_DISABLED);
 		lv_obj_remove_state(button[buttonrit], LV_STATE_DISABLED);
 	}
+}
+
+
+void gui_bar::set_att_button(int value)
+{
+	std::string txt = std::string("ATT");
+	if (value)
+	{
+		txt += std::string("\n#0fff0f ") + attnTypes[value] + std::string("#");		
+	}
+	lv_label_set_text(label[buttonatt], txt.c_str());
 }

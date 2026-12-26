@@ -107,7 +107,8 @@ class gui_bar
 	void set_vfo_split(int split_onoff);
 	void enable_digital_mode(bool enable);
 	int get_filter_frequency();
-
+	void set_att_button(int value);
+	
 	lv_obj_t *get_button_obj(int i)
 	{
 		if (i >= ibuttons)

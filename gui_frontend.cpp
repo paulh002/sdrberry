@@ -4,6 +4,7 @@
 #include <cstring>
 #include "sdrberry.h"
 #include "gui_sdr.h"
+#include "gui_bar.h"
 
 gui_frontend guifrontend;
 
@@ -162,10 +163,25 @@ void gui_frontend::attenuator_slider_event_class(lv_event_t *e)
 		std::string buf = strlib::sprintf("attenuation %d db", att_steps * lv_slider_get_value(obj));
 		lv_label_set_text(attenuator_slider_label, buf.c_str());
 		std::string att = "ATT";
-		SdrDevices.SdrDevices.at(default_radio)->setGain(SOAPY_SDR_RX, guisdr.get_current_rx_channel(), att, lv_slider_get_value(obj));
+		SdrDevices.SdrDevices.at(default_radio)->setGain(SOAPY_SDR_RX, guisdr.get_current_rx_channel(), att, lv_slider_get_value(obj));	
+		int value = lv_slider_get_value(obj) * -1;
+		if (value < 8)
+			gbar.set_att_button(value);
 	}
 }
 
+void gui_frontend::set_attenuator_slider(int value)
+{
+	if (!attenuator_slider)
+		return;
+	if (value > att_max || value < att_min)
+		return;
+	std::string buf = strlib::sprintf("attenuation %d db", att_steps * value);
+	lv_label_set_text(attenuator_slider_label, buf.c_str());
+	lv_slider_set_value(attenuator_slider, value, LV_ANIM_ON);
+	std::string att = "ATT";
+	SdrDevices.SdrDevices.at(default_radio)->setGain(SOAPY_SDR_RX, guisdr.get_current_rx_channel(), att, value);
+}
 
 void gui_frontend::check_preamp()
 {
@@ -203,7 +219,9 @@ void gui_frontend::check_attenuator()
 				{
 					lv_obj_remove_state(attenuator_slider, LV_STATE_DISABLED); 
 					SoapySDR::Range att_range = SdrDevices.SdrDevices.at(default_radio)->getGainRange(SOAPY_SDR_RX, guisdr.get_current_rx_channel(), "ATT");
-					att_steps = att_range.step();						
+					att_steps = att_range.step();	
+					att_max = att_range.maximum() / att_steps;	
+					att_min = att_range.minimum() / att_steps;	
 					lv_slider_set_range(attenuator_slider, att_range.minimum() / att_steps, att_range.maximum() / att_steps);
 					set_attenuator_slider(Settings_file.get_int("ANTENNE", "attenuator", 1));
 				}
@@ -214,11 +232,6 @@ void gui_frontend::check_attenuator()
 			printf("No SOAPYSDR Attenuator found\n");		
 		}
 	}
-}
-
-void gui_frontend::set_attenuator_slider(int value)
-{
-	
 }
 
 void gui_frontend::add_antenna(std::string ant)
